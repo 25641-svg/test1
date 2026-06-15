@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบบันทึกข้อมูลนักเรียน</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body { background-color: #f3f4f6; padding-top: 40px; font-family: 'ChulaCharasNew', 'Helvetica Neue', sans-serif; }
+        .form-card { background: #ffffff; padding: 40px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-8 form-card">
+            <h3 class="text-center mb-4 text-success fw-bold">กรอกข้อมูลนักเรียน</h3>
+            <hr class="mb-4">
+            
+            <form id="studentForm">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">เลขประจำตัว (5 หลัก)</label>
+                        <input type="text" class="form-control" name="studentId" pattern="\d{5}" maxlength="5" required placeholder="เช่น 01234">
+                    </div>
+                    
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">คำนำหน้าชื่อ</label>
+                        <select class="form-select" name="prefix" required>
+                            <option value="" disabled selected>เลือก...</option>
+                            <option value="เด็กชาย">เด็กชาย</option>
+                            <option value="เด็กหญิง">เด็กหญิง</option>
+                            <option value="นาย">นาย</option>
+                            <option value="นางสาว">นางสาว</option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">ชื่อ</label>
+                        <input type="text" class="form-control" name="firstName" required>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">นามสกุล</label>
+                        <input type="text" class="form-control" name="lastName" required>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">ชั้นมัธยมศึกษาปีที่</label>
+                        <select class="form-select" name="grade" required>
+                            <option value="" disabled selected>เลือกชั้น...</option>
+                            <option value="1">ม.1</option>
+                            <option value="2">ม.2</option>
+                            <option value="3">ม.3</option>
+                            <option value="4">ม.4</option>
+                            <option value="5">ม.5</option>
+                            <option value="6">ม.6</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">ห้อง</label>
+                        <input type="number" class="form-control" name="room" min="1" required placeholder="ตัวเลขเท่านั้น">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">เลขที่</label>
+                        <input type="number" class="form-control" name="no" min="1" required>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">น้ำหนัก (กก.)</label>
+                        <input type="number" step="0.1" class="form-control" name="weight" required placeholder="เช่น 55.5">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">ส่วนสูง (ซม.)</label>
+                        <input type="number" step="0.1" class="form-control" name="height" required placeholder="เช่น 165">
+                    </div>
+                </div>
+
+                <div class="text-center mt-4">
+                    <button type="submit" class="btn btn-primary px-5 py-2 fw-bold">ส่งข้อมูลบันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    // URL ของ Google Apps Script Web App ที่ทำงานด้วยกลไก JSONP
+    const scriptUrl = "https://script.google.com/macros/s/AKfycbzCOhHAticaONyyKbQam5xLpKxjH2vLgwhWlPHUT1IccS6hXVBMtnqnGtp6uPXQ-eoc/exec";
+
+    document.getElementById('studentForm').addEventListener('submit', function(e) {
+        e.preventDefault(); // บล็อกไม่ให้หน้าเว็บรีเฟรชตัวเอง
+
+        // 1. เรียกใช้งาน SweetAlert2 แสดงสถานะกำลังบันทึกข้อมูล (Loading)
+        Swal.fire({
+            title: 'กำลังส่งข้อมูล...',
+            text: 'ระบบกำลังนำข้อมูลบันทึกลง Google Sheets กรุณารอสักครู่',
+            allowOutsideClick: false, // ห้ามกดคลิกพื้นที่ว่างเพื่อปิดกล่อง
+            didOpen: () => {
+                Swal.showLoading(); // สั่งให้แสดงไอคอนหมุนวน (Spinner)
+            }
+        });
+
+        // 2. ดึงข้อมูลจากอินพุตทั้งหมดภายในฟอร์ม
+        const formData = new FormData(this);
+        const params = new URLSearchParams();
+        formData.forEach((value, key) => {
+            params.append(key, value);
+        });
+
+        // 3. กำหนดชื่อฟังก์ชัน Callback แบบสุ่มคีย์ เพื่อรองรับมาตรฐานของ JSONP
+        const callbackName = 'jsonp_callback_' + Math.round(100000 * Math.random());
+        params.append('callback', callbackName);
+
+        // 4. สร้างแท็ก <script> ชั่วคราวเพื่อส่งข้อมูลข้าม Domain (หลีกเลี่ยงปัญหา Cross-Origin)
+        const script = document.createElement('script');
+        script.src = `${scriptUrl}?${params.toString()}`;
+
+        // 5. สร้างฟังก์ชันเพื่อรอรับผลตอบกลับจากฝั่ง Google Apps Script
+        window[callbackName] = function(response) {
+            if (response.result === 'success') {
+                // เปลี่ยนหน้าต่าง SweetAlert2 เป็นสถานะบันทึกสำเร็จ
+                Swal.fire({
+                    icon: 'success',
+                    title: 'บันทึกสำเร็จเรียบร้อย!',
+                    text: 'ข้อมูลของนักเรียนถูกบันทึกลงระบบเรียบร้อยแล้ว',
+                    confirmButtonText: 'ตกลง'
+                });
+                document.getElementById('studentForm').reset(); // ล้างค่าในฟอร์มเพื่อรอการบันทึกครั้งต่อไป
+            } else {
+                // กรณีติดต่อหลังบ้านสำเร็จ แต่หลังบ้านเกิดปัญหาภายใน (เช่น หาชีตไม่เจอ)
+                Swal.fire({
+                    icon: 'error',
+                    title: 'เกิดข้อผิดพลาดภายใน',
+                    text: response.message || 'ระบบไม่สามารถประมวลผลข้อมูลได้',
+                });
+            }
+            // ทำความสะอาดหน้าเว็บโดยลบแท็กสคริปต์ชั่วคราวและฟังก์ชันทิ้งไป
+            document.body.removeChild(script);
+            delete window[callbackName];
+        };
+
+        // ตรวจจับกรณีติดต่อ URL ปลายทางไม่ได้ (เช่น ใส่ลิงก์เว็บแอปผิด หรือเน็ตหลุด)
+        script.onerror = function() {
+            Swal.fire({
+                icon: 'error',
+                title: 'การเชื่อมต่อล้มเหลว',
+                text: 'ไม่สามารถติดต่อกับ Google Apps Script ได้ กรุณาตรวจสอบการตั้งค่า Deployment ของคุณ',
+            });
+            document.body.removeChild(script);
+            delete window[callbackName];
+        };
+
+        // ฝังแท็ก script ลงใน body เพื่อเริ่มต้นยิงข้อมูลทันที
+        document.body.appendChild(script);
+    });
+</script>
+
+</body>
+</html>
